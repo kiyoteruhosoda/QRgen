@@ -15,13 +15,13 @@ final class GalPictureGallery implements PictureGallery {
   @override
   Future<void> savePng(Uint8List bytes, {required String name}) async {
     try {
-      if (!await Gal.hasAccess(toAlbum: true) &&
-          !await Gal.requestAccess(toAlbum: true)) {
+      if (!await Gal.hasPermission(toAlbum: true) &&
+          !await Gal.requestPermission(toAlbum: true)) {
         throw const AccessDeniedError('Gallery access was refused');
       }
       await Gal.putImageBytes(bytes, album: album, name: name);
     } on GalException catch (e) {
-      if (e.type == GalExceptionType.accessDenied) {
+      if (e.type == GalExceptionType.permissionDenied) {
         throw const AccessDeniedError('Gallery access was refused');
       }
       throw InfrastructureError('Failed to save picture: ${e.type}', cause: e);

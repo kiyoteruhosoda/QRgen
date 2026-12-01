@@ -17,7 +17,7 @@ dependencies:
     sdk: flutter
 
   # Save generated codes into the photo gallery (task #411)
-  gal: ^2.3.0
+  gal: ^3.0.0
 
   # DI
   get_it: ^9.0.0
