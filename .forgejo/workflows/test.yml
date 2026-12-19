@@ -112,6 +112,35 @@ jobs:
           git status --porcelain --untracked-files=all -- . ':!build.log'
           test -z "$(git status --porcelain --untracked-files=all -- . ':!build.log')"
 
+  # The shipped build must start. Builds the release APK (R8 shrinking on, as deck
+  # ships it) and launches it on an emulator until main() reaches runApp (task #1368:
+  # shared_preferences_android 2.5.0 lost its JNI-called methods to R8, and every
+  # release from 1.8.0 to 1.8.4 stayed on the launch logo; the debug build above
+  # is not shrunk and never showed it).
+  # ⚠ Runs on the emulator-only runner: `--device /dev/kvm` comes from the runner's
+  #   configuration, not from container.options (same shape as autorule and keep).
+  # ⚠ API 36 image (-gapis): the app's minSdk is 36, above the plain image's API 34.
+  release-startup:
+    runs-on: [self-hosted, nolumialab-emulator]
+    timeout-minutes: 45
+    container:
+      image: hub.nolumia.com:5000/builder/ci-flutter-emulator-gapis@sha256:03ac3f0b6fd5312dcfcfcb59df64d4ad63d07d2f802c6eb24eb906068513c349
+      options: >-
+        -v flutter-pub-cache:/cache/pub
+        -v flutter-gradle-cache-qrgen-it:/cache/gradle
+    env:
+      PUB_CACHE: /cache/pub
+      GRADLE_USER_HOME: /cache/gradle
+    steps:
+      - uses: actions/checkout@v5
+
+      # ⚠ Call `with-emulator` ourselves (act_runner does not run the image's ENTRYPOINT).
+      - name: Start the release build on an Android emulator
+        run: |
+          ulimit -n 65536 || true
+          sed -i 's/^hw.ramSize=.*/hw.ramSize=4096M/' "$ANDROID_AVD_HOME/ci.avd/config.ini"
+          with-emulator bash scripts/release_startup_check.sh
+
   # ── Version bump (= release). task #994, flutterbase ADR-0019 ──────────────────────────
   # ⚠ **Runs only when every check above is green.** version_bump.yml used to run on
   #   push alongside Quality, so the version went up and deck released even with red
@@ -122,7 +151,7 @@ jobs:
   # ⚠ Runs triggered by our own bump push (actions-push) do nothing.
   bump-version:
     name: Version bump (on push to main, only when every check above is green)
-    needs: [test, android-build]
+    needs: [test, android-build, release-startup]
     if: success() && github.actor != 'actions-push'
     runs-on: [self-hosted, nolumialab]
     # Uses only git, bash and python3, so the light image is enough (node is needed by checkout).
