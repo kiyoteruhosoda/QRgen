@@ -193,9 +193,10 @@ final class PersistentAppLogger implements AppLogger {
   }
 
   Future<void> _openNewLogFile() async {
-    final oldSink = _fileSink;
+    // A write that lands while the old sink is closing throws a StateError,
+    // which _writeToFile swallows.
+    await _fileSink?.close();
     _fileSink = null;
-    await oldSink?.close();
     final dir = await _logsDirectory();
     final file = File('${dir.path}/app_${_fileTimestamp()}.log');
     // Append mode: a file opened within the same second already exists.
